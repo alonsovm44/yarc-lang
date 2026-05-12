@@ -13,7 +13,7 @@ rut main(){
     @func(@x) (/now ok/)
     (/you can also do this/)
     mut y i32 = 123
-    pin y 
+    pin y; (/makes it immutable now, safe to share/)
     @func(y)
     @foo(y)
     @bar(y)

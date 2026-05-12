@@ -1,0 +1,16 @@
+type i32 = int32
+
+struct Point {
+    x int32
+    y int32 
+}
+
+union MyUnion{
+    a f32
+    b f32
+}
+
+struct Node{
+    data i32
+    Next [i32] (/fat pointer to next node/)
+}

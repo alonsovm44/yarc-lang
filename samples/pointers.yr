@@ -1,0 +1,18 @@
+
+
+rut unsafefn(){
+unsafe{
+    mut x = 10
+    (/raw pointers/)
+    mut p *i32 = &x
+    print(p*) (/prints 10/)
+}
+
+}
+
+rut main(){
+    unsafefn()
+    mut x i32 = 10
+    fptr [i32] = &x
+    print(fptr*)
+}
