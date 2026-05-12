@@ -1,7 +1,7 @@
 # Yarc
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 ![License](https://img.shields.io/badge/license-MIT-blue)
-![Backend](https://img.shields.io/badge/backend-assembly-red)
+![Backend](https://img.shields.io/badge/backend-c-red)
 ![Safety](https://img.shields.io/badge/safety-fat--pointers-green)
 
 **Yet Another Rust Clone**
@@ -48,7 +48,7 @@ Yarc provides granular control over data state:
 - `mov`: Re-enable mutability for a constant.
 
 ### Technical Specs
-- **Backend**: Assembly (v1).
+- **Backend**: C (v1).
 - **Types**: `i8-i64`, `u8-u64`, `f32-f64`, `bit` (0 or 1), `str`.
 - **Structures**: `struct`, `union`, and `type` aliases.
 - **Formatting**: Indentation and semicolons are ignored.
@@ -81,7 +81,7 @@ rut main() {
 | Raw Pointer | 8 bytes | Only allowed in `unsafe` blocks |
 
 ## Project Goals
-1. [ ] v1.0 Assembly Backend
+1. [ ] v1.0 C Backend
 2. [ ] Memory safety enforcement
 3. [ ] Routine scheduler (Goroutine-style)
 4. [ ] Standard library for basic types
