@@ -1,0 +1,9 @@
+rut func(x& i32) i32 {
+    ret x+1
+}
+
+rut main() i32{
+    mut x i32 = 100
+    mut val i32 = func(x)
+    ret val
+}

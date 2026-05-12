@@ -1,11 +1,14 @@
 #include <stdio.h>
+#include <string.h>
 #include "codegen_c.h"
 
 static void emitRuntime(FILE* out) {
-    fprintf(out, "// Yarc v1.0.0 Generated Code\n");
+    fprintf(out, "// Yarc v1.0.0 Generated Code (C Backend)\n");
     fprintf(out, "#include <stdint.h>\n");
     fprintf(out, "#include <stddef.h>\n");
-    fprintf(out, "#include <stdio.h>\n\n");
+    fprintf(out, "#include <stdio.h>\n");
+    fprintf(out, "#include <stdlib.h>\n");
+    fprintf(out, "#include <pthread.h>\n\n");
     fprintf(out, "typedef struct { void* ptr; size_t len; } y_ptr_t;\n\n");
 }
 
@@ -32,6 +35,26 @@ static void generateExpression(AstNode* node, FILE* out) {
             fprintf(out, " %.*s ", node->data.binaryExpr.op.length, node->data.binaryExpr.op.start);
             generateExpression(node->data.binaryExpr.right, out);
             break;
+        case AST_UNARY_EXPR:
+            if (node->data.unaryExpr.op.type == TOKEN_AT) {
+                // Ownership transfer '@'. For C backend, we simply evaluate the operand.
+                generateExpression(node->data.unaryExpr.right, out);
+            } else {
+                fprintf(out, "%.*s", node->data.unaryExpr.op.length, node->data.unaryExpr.op.start);
+                generateExpression(node->data.unaryExpr.right, out);
+            }
+            break;
+        case AST_CALL_EXPR:
+            generateExpression(node->data.callExpr.callee, out);
+            fprintf(out, "(");
+            AstNode* arg = node->data.callExpr.arguments;
+            while (arg) {
+                generateExpression(arg, out);
+                arg = arg->next;
+                if (arg) fprintf(out, ", ");
+            }
+            fprintf(out, ")");
+            break;
         default: break;
     }
 }
@@ -51,12 +74,39 @@ static void generateNode(AstNode* node, FILE* out, int indent) {
             break;
         }
         case AST_RET_STMT:
-            fprintf(out, "return ");
-            generateExpression(node->data.retStmt.value, out);
-            fprintf(out, ";\n");
+            if (node->data.retStmt.value) {
+                fprintf(out, "return ");
+                generateExpression(node->data.retStmt.value, out);
+                fprintf(out, ";\n");
+            } else {
+                fprintf(out, "return;\n");
+            }
             break;
         case AST_RUT_DECL: {
             const char* retType = mapType(node->data.rutDecl.returnType);
+            Token name = node->data.rutDecl.name;
+
+            // Async Infrastructure: Argument structure and wrapper for pthreads
+            fprintf(out, "typedef struct {\n");
+            AstNode* p = node->data.rutDecl.params;
+            int pi = 0;
+            while (p) {
+                fprintf(out, "  %s _%d;\n", mapType(p->data.param.type), pi++);
+                p = p->next;
+            }
+            fprintf(out, "} __args_%.*s;\n\n", name.length, name.start);
+
+            fprintf(out, "void* __wrapper_%.*s(void* varg) {\n", name.length, name.start);
+            fprintf(out, "  __args_%.*s* a = (__args_%.*s*)varg;\n", name.length, name.start, name.length, name.start);
+            fprintf(out, "  %.*s(", name.length, name.start);
+            p = node->data.rutDecl.params; pi = 0;
+            while (p) {
+                fprintf(out, "a->_%d", pi++);
+                p = p->next;
+                if (p) fprintf(out, ", ");
+            }
+            fprintf(out, ");\n  free(a);\n  return NULL;\n}\n\n");
+
             fprintf(out, "%s %.*s(", retType, node->data.rutDecl.name.length, node->data.rutDecl.name.start);
             
             AstNode* param = node->data.rutDecl.params;
@@ -91,10 +141,39 @@ static void generateNode(AstNode* node, FILE* out, int indent) {
             }
             fprintf(out, "\n");
             break;
-        case AST_EXPR_STMT:
-            generateExpression(node->data.exprStmt.expression, out);
-            fprintf(out, ";\n");
+        case AST_EXPR_STMT: {
+            AstNode* expr = node->data.exprStmt.expression;
+            if (expr->kind == AST_CALL_EXPR && expr->data.callExpr.isAsync) {
+                // Handle async routine spawning via pthreads
+                Token name = expr->data.callExpr.callee->data.literal.token;
+                fprintf(out, "{\n");
+                for (int i = 0; i < indent + 1; i++) fprintf(out, "  ");
+                fprintf(out, "__args_%.*s* __a = malloc(sizeof(__args_%.*s));\n", 
+                        name.length, name.start, name.length, name.start);
+                
+                AstNode* arg = expr->data.callExpr.arguments;
+                int ai = 0;
+                while (arg) {
+                    for (int i = 0; i < indent + 1; i++) fprintf(out, "  ");
+                    fprintf(out, "__a->_%d = ", ai++);
+                    generateExpression(arg, out);
+                    fprintf(out, ";\n");
+                    arg = arg->next;
+                }
+                for (int i = 0; i < indent + 1; i++) fprintf(out, "  ");
+                fprintf(out, "pthread_t __t;\n");
+                for (int i = 0; i < indent + 1; i++) fprintf(out, "  ");
+                fprintf(out, "pthread_create(&__t, NULL, __wrapper_%.*s, __a);\n", name.length, name.start);
+                for (int i = 0; i < indent + 1; i++) fprintf(out, "  ");
+                fprintf(out, "pthread_detach(__t);\n");
+                for (int i = 0; i < indent; i++) fprintf(out, "  ");
+                fprintf(out, "}\n");
+            } else {
+                generateExpression(expr, out);
+                fprintf(out, ";\n");
+            }
             break;
+        }
         default:
             fprintf(out, "// Unsupported node kind\n");
             break;

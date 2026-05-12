@@ -1,4 +1,4 @@
-What We Need Next
+## What We Need Next
 
 We should now formalize:
 
@@ -12,3 +12,8 @@ We should now formalize:
 8. Unsafe boundary rules
 
 Those matter much more than syntax now.
+
+## Open questions
+
+Question: How do you handle cases where a thread needs to temporarily lend ownership (e.g., for a callback)? Would you introduce borrowing (like Rust’s & and &mut), or is the explicit transfer (@x) the only way?
+

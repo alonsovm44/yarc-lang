@@ -111,10 +111,68 @@ static void runCodegenC(const char* source) {
     }
 }
 
+static void compileBinary(const char* path, bool keep) {
+    char* source = readFile(path);
+    
+    Lexer lexer;
+    initLexer(&lexer, source);
+    AstNode* ast = parse(&lexer);
+    
+    if (!ast) {
+        free(source);
+        return;
+    }
+
+    // Generate C output filename
+    char cPath[256];
+    memset(cPath, 0, sizeof(cPath));
+    strncpy(cPath, path, sizeof(cPath) - 3);
+    char* dot = strrchr(cPath, '.');
+    if (dot) *dot = '\0';
+    strcat(cPath, ".c");
+
+    // Generate binary filename
+    char binPath[256];
+    strcpy(binPath, cPath);
+    char* binDot = strrchr(binPath, '.');
+    if (binDot) *binDot = '\0';
+#ifdef _WIN32
+    strcat(binPath, ".exe");
+#endif
+
+    FILE* outFile = fopen(cPath, "w");
+    if (!outFile) {
+        fprintf(stderr, "Could not create temporary file %s\n", cPath);
+        exit(1);
+    }
+
+    generateC(ast, outFile);
+    fclose(outFile);
+    
+    // Invoke GCC with pthread support
+    char command[1024];
+    sprintf(command, "gcc %s -o %s -lpthread", cPath, binPath);
+    
+    int result = system(command);
+    if (result == 0) {
+        printf("Compilation successful: %s\n", binPath);
+    } else {
+        fprintf(stderr, "GCC error: %d\n", result);
+    }
+
+    if (!keep) {
+        remove(cPath);
+    }
+
+    freeAst(ast);
+    free(source);
+}
+
 int main(int argc, const char* argv[]) {
     if (argc == 1) {
         printf("Yarc Compiler v1.0.0\n");
         printf("Usage:\n");
+        printf("  yarc -c <file> [--keep | -k]  Compile to binary\n");
         printf("  yarc --lex <file>  Display tokens\n");
         printf("  yarc --ast <file>  Display AST\n");
         printf("  yarc --c   <file>  Generate C code\n");
@@ -133,6 +191,12 @@ int main(int argc, const char* argv[]) {
         char* source = readFile(argv[2]);
         runCodegenC(source);
         free(source);
+    } else if (argc >= 3 && strcmp(argv[1], "-c") == 0) {
+        bool keep = false;
+        if (argc == 4 && (strcmp(argv[3], "--keep") == 0 || strcmp(argv[3], "-k") == 0)) {
+            keep = true;
+        }
+        compileBinary(argv[2], keep);
     } else {
         return 64;
     }
