@@ -11,6 +11,11 @@
 - [x] **Type System Syntax**: Array types `i32[10]`, type aliases, and return types.
 - [x] **Fat Pointer Syntax**: Slice operator `$` and range syntax `..` within brackets.
 
+## 1.5. Intermediate Representation (IR)
+- [x] **IR Definition**: Linear instruction set for semantic lowering.
+- [x] **Lowering Pass**: Flattening AST into linear IR.
+- [x] **IR Printer**: `--emit-ir` capability for debugging.
+
 ## 2. Semantic Analysis & Lowering
 - [x] **Forward Declarations**: Automatic generation of C prototypes to support out-of-order calls.
 - [x] **Symbol Table**: Tracking variable scopes and reference types.

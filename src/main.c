@@ -5,6 +5,8 @@
 #include "parser.h"
 #include "ast.h"
 #include "codegen_c.h"
+#include "ir.h"
+#include "lower.h"
 
 static char* readFile(const char* path) {
     FILE* file = fopen(path, "rb");
@@ -101,6 +103,18 @@ static void runParser(const char* source) {
     }
 }
 
+static void runEmitIr(const char* source) {
+    Lexer lexer;
+    initLexer(&lexer, source);
+    AstNode* ast = parse(&lexer);
+    if (ast) {
+        IrModule* ir = lowerAst(ast);
+        printIr(ir, stdout);
+        freeIr(ir);
+        freeAst(ast);
+    }
+}
+
 static void runCodegenC(const char* source) {
     Lexer lexer;
     initLexer(&lexer, source);
@@ -176,6 +190,7 @@ int main(int argc, const char* argv[]) {
         printf("  yarc --lex <file>  Display tokens\n");
         printf("  yarc --ast <file>  Display AST\n");
         printf("  yarc --c   <file>  Generate C code\n");
+        printf("  yarc --emit-ir <file>  Display lowered IR\n");
         return 0;
     }
 
@@ -190,6 +205,10 @@ int main(int argc, const char* argv[]) {
     } else if (argc == 3 && strcmp(argv[1], "--c") == 0) {
         char* source = readFile(argv[2]);
         runCodegenC(source);
+        free(source);
+    } else if (argc == 3 && strcmp(argv[1], "--emit-ir") == 0) {
+        char* source = readFile(argv[2]);
+        runEmitIr(source);
         free(source);
     } else if (argc >= 3 && strcmp(argv[1], "-c") == 0) {
         bool keep = false;
