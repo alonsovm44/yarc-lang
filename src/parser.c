@@ -73,6 +73,8 @@ static AstNode* ifStatement(Parser* p);
 static AstNode* whileStatement(Parser* p);
 static AstNode* loopStatement(Parser* p);
 static AstNode* matchStatement(Parser* p);
+static AstNode* indexOrSlice(Parser* p, AstNode* left);
+static AstNode* forcedSlice(Parser* p);
 
 // Rule table (defined later)
 static ParseRule rules[];
@@ -117,6 +119,33 @@ static AstNode* grouping(Parser* p) {
     node->data.groupingExpr.expression = expression(p); // Parse inner expression
     consume(p, TOKEN_RPAREN, "Expect ')' after expression.");
     return node;
+}
+
+static AstNode* indexOrSlice(Parser* p, AstNode* left) {
+    AstNode* start = NULL;
+    if (!check(p, TOKEN_DOT_DOT)) {
+        start = expression(p);
+    }
+    
+    if (match(p, TOKEN_DOT_DOT)) {
+        AstNode* node = newNode(AST_SLICE_EXPR);
+        node->data.sliceExpr.left = left;
+        node->data.sliceExpr.start = start;
+        node->data.sliceExpr.end = check(p, TOKEN_RBRACKET) ? NULL : expression(p);
+        consume(p, TOKEN_RBRACKET, "Expect ']' after slice.");
+        return node;
+    } else {
+        AstNode* node = newNode(AST_INDEX_EXPR);
+        node->data.indexExpr.left = left;
+        node->data.indexExpr.index = start;
+        consume(p, TOKEN_RBRACKET, "Expect ']' after index.");
+        return node;
+    }
+}
+
+static AstNode* forcedSlice(Parser* p) {
+    // Operator '$' ensures a fat pointer context
+    return parsePrecedence(p, PREC_CALL);
 }
 
 static AstNode* call(Parser* p, AstNode* left) {
@@ -455,6 +484,7 @@ static AstNode* expression(Parser* p) {
 static ParseRule rules[] = {
     // Prefix rules
     [TOKEN_LPAREN]    = {grouping, call,   PREC_CALL},
+    [TOKEN_LBRACKET]  = {NULL,     indexOrSlice, PREC_CALL},
     [TOKEN_MINUS]     = {unary,    binary, PREC_TERM}, // Unary minus, binary minus
     [TOKEN_BANG]      = {unary,    NULL,   PREC_UNARY}, // Unary NOT
     [TOKEN_NUMBER]    = {primary,  NULL,   PREC_NONE},
@@ -479,7 +509,7 @@ static ParseRule rules[] = {
     [TOKEN_RBRACKET]  = {NULL, NULL, PREC_NONE},
     [TOKEN_COMMA]     = {NULL, NULL, PREC_NONE},
     [TOKEN_AMPERSAND] = {unary, NULL, PREC_UNARY},
-    [TOKEN_DOLLAR]    = {NULL, NULL, PREC_NONE},
+    [TOKEN_DOLLAR]    = {forcedSlice, NULL, PREC_UNARY},
     [TOKEN_AT]        = {asyncPrefix, NULL, PREC_UNARY},
     [TOKEN_DOT]       = {NULL, NULL, PREC_NONE},
     [TOKEN_DOT_DOT]   = {NULL, NULL, PREC_NONE},

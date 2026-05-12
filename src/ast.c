@@ -175,6 +175,22 @@ void printAst(AstNode* node, int indent) {
                     }
                 }
                 break;
+            case AST_INDEX_EXPR:
+                printf("[INDEX_EXPR]\n");
+                printIndent(indent + 1); printf("Target:\n");
+                printAst(node->data.indexExpr.left, indent + 2);
+                printIndent(indent + 1); printf("Index:\n");
+                printAst(node->data.indexExpr.index, indent + 2);
+                break;
+            case AST_SLICE_EXPR:
+                printf("[SLICE_EXPR]\n");
+                printIndent(indent + 1); printf("Target:\n");
+                printAst(node->data.sliceExpr.left, indent + 2);
+                if (node->data.sliceExpr.start) {
+                    printIndent(indent + 1); printf("Start:\n");
+                    printAst(node->data.sliceExpr.start, indent + 2);
+                }
+                break;
         }
         node = node->next;
     }
@@ -252,6 +268,15 @@ void freeAst(AstNode* node) {
             break;
         case AST_TYPE:
             if (node->data.type.dimensions) freeAst(node->data.type.dimensions);
+            break;
+        case AST_INDEX_EXPR:
+            freeAst(node->data.indexExpr.left);
+            freeAst(node->data.indexExpr.index);
+            break;
+        case AST_SLICE_EXPR:
+            freeAst(node->data.sliceExpr.left);
+            if (node->data.sliceExpr.start) freeAst(node->data.sliceExpr.start);
+            if (node->data.sliceExpr.end) freeAst(node->data.sliceExpr.end);
             break;
         case AST_TYPE_ALIAS:
             break;

@@ -9,8 +9,21 @@ static void emitRuntime(FILE* out) {
     fprintf(out, "#include <stdio.h>\n");
     fprintf(out, "#include <stdlib.h>\n");
     fprintf(out, "#include <pthread.h>\n\n");
-    fprintf(out, "typedef struct { void* ptr; size_t len; } y_ptr_t;\n\n");
+    fprintf(out, "typedef struct { void* ptr; size_t len; } y_ptr_t;\n");
+    fprintf(out, "static inline size_t y_bounds_check(size_t idx, size_t len, int line) {\n");
+    fprintf(out, "  if (idx >= len) { fprintf(stderr, \"Bounds check failed at line %%d (index %%zu >= len %%zu)\\n\", line, idx, len); exit(1); }\n");
+    fprintf(out, "  return idx;\n");
+    fprintf(out, "}\n\n");
 }
+
+typedef struct RoutineSymbol {
+    const char* name;
+    int length;
+    AstNode* node;
+    struct RoutineSymbol* next;
+} RoutineSymbol;
+
+static RoutineSymbol* routineRegistry = NULL;
 
 typedef struct Symbol {
     const char* name;
@@ -49,6 +62,28 @@ static bool isReferenceSymbol(Token name) {
     return false;
 }
 
+static void registerRoutine(AstNode* node) {
+    if (node->kind != AST_RUT_DECL) return;
+    RoutineSymbol* rs = (RoutineSymbol*)malloc(sizeof(RoutineSymbol));
+    rs->name = node->data.rutDecl.name.start;
+    rs->length = node->data.rutDecl.name.length;
+    rs->node = node;
+    rs->next = routineRegistry;
+    routineRegistry = rs;
+}
+
+static RoutineSymbol* findRoutine(Token name) {
+    RoutineSymbol* rs = routineRegistry;
+    while (rs) {
+        if (rs->length == name.length && 
+            memcmp(rs->name, name.start, name.length) == 0) {
+            return rs;
+        }
+        rs = rs->next;
+    }
+    return NULL;
+}
+
 static const char* mapType(AstNode* typeNode) {
     if (typeNode == NULL) return "int32_t"; // Default
     
@@ -84,13 +119,35 @@ static void generateExpression(AstNode* node, FILE* out) {
             generateExpression(node->data.binaryExpr.right, out);
             break;
         case AST_UNARY_EXPR:
-            if (node->data.unaryExpr.op.type == TOKEN_AT) {
-                // Ownership transfer '@'. For C backend, we simply evaluate the operand.
+            if (node->data.unaryExpr.op.type == TOKEN_AT || node->data.unaryExpr.op.type == TOKEN_DOLLAR) {
+                // '@' (move) or '$' (slice) - evaluate as fat pointer
                 generateExpression(node->data.unaryExpr.right, out);
             } else {
                 fprintf(out, "%.*s", node->data.unaryExpr.op.length, node->data.unaryExpr.op.start);
                 generateExpression(node->data.unaryExpr.right, out);
             }
+            break;
+        case AST_INDEX_EXPR:
+            fprintf(out, "((int32_t*)(");
+            generateExpression(node->data.indexExpr.left, out);
+            fprintf(out, ".ptr))[y_bounds_check(");
+            generateExpression(node->data.indexExpr.index, out);
+            fprintf(out, ", ");
+            generateExpression(node->data.indexExpr.left, out);
+            fprintf(out, ".len, %d)]", node->data.indexExpr.index->kind == AST_LITERAL ? node->data.indexExpr.index->data.literal.token.line : 0);
+            break;
+        case AST_SLICE_EXPR:
+            fprintf(out, "(y_ptr_t){ .ptr = (int32_t*)(");
+            generateExpression(node->data.sliceExpr.left, out);
+            fprintf(out, ".ptr) + ");
+            if (node->data.sliceExpr.start) generateExpression(node->data.sliceExpr.start, out);
+            else fprintf(out, "0");
+            fprintf(out, ", .len = ");
+            generateExpression(node->data.sliceExpr.left, out);
+            fprintf(out, ".len - (");
+            if (node->data.sliceExpr.start) generateExpression(node->data.sliceExpr.start, out);
+            else fprintf(out, "0");
+            fprintf(out, ") }");
             break;
         case AST_CALL_EXPR:
             generateExpression(node->data.callExpr.callee, out);

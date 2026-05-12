@@ -26,7 +26,9 @@ typedef enum {
     AST_MEMBER,
     AST_MATCH_STMT,
     AST_MATCH_CASE,
-    AST_TYPE
+    AST_TYPE,
+    AST_INDEX_EXPR,
+    AST_SLICE_EXPR
 } AstKind;
 
 typedef struct AstNode {
@@ -112,6 +114,15 @@ typedef struct AstNode {
             Token base;
             struct AstNode* dimensions;
         } type;
+        struct {
+            struct AstNode* left;
+            struct AstNode* index;
+        } indexExpr;
+        struct {
+            struct AstNode* left;
+            struct AstNode* start;
+            struct AstNode* end;
+        } sliceExpr;
     } data;
     struct AstNode* next;
 } AstNode;
