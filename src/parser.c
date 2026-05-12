@@ -496,9 +496,12 @@ static ParseRule rules[] = {
     [TOKEN_STAR]      = {NULL,     binary, PREC_FACTOR},
     [TOKEN_SLASH]     = {NULL,     binary, PREC_FACTOR},
     [TOKEN_PERCENT]   = {NULL,     binary, PREC_FACTOR},
-    [TOKEN_EQUAL]     = {NULL,     binary, PREC_ASSIGNMENT}, // For assignment, or comparison if '==' is added
+    [TOKEN_EQUAL]     = {NULL,     binary, PREC_ASSIGNMENT},
+    [TOKEN_EQUAL_EQUAL]= {NULL,    binary, PREC_COMPARISON},
     [TOKEN_LESS]      = {NULL,     binary, PREC_COMPARISON},
     [TOKEN_GREATER]   = {NULL,     binary, PREC_COMPARISON},
+    [TOKEN_LESS_EQUAL] = {NULL,    binary, PREC_COMPARISON},
+    [TOKEN_GREATER_EQUAL]= {NULL,  binary, PREC_COMPARISON},
     [TOKEN_BANG_EQUAL]= {NULL,     binary, PREC_COMPARISON}, // For !=
 
     // Other tokens (no prefix or infix rule for expressions)

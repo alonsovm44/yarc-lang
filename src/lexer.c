@@ -253,11 +253,11 @@ Token scanToken(Lexer* lexer) {
         case '!':
             return makeToken(lexer, match(lexer, '=') ? TOKEN_BANG_EQUAL : TOKEN_BANG);
         case '=':
-            return makeToken(lexer, TOKEN_EQUAL);
+            return makeToken(lexer, match(lexer, '=') ? TOKEN_EQUAL_EQUAL : TOKEN_EQUAL);
         case '<':
-            return makeToken(lexer, TOKEN_LESS);
+            return makeToken(lexer, match(lexer, '=') ? TOKEN_LESS_EQUAL : TOKEN_LESS);
         case '>':
-            return makeToken(lexer, TOKEN_GREATER);
+            return makeToken(lexer, match(lexer, '=') ? TOKEN_GREATER_EQUAL : TOKEN_GREATER);
         case '.':
             if (match(lexer, '.')) return makeToken(lexer, TOKEN_DOT_DOT);
             return makeToken(lexer, TOKEN_DOT);

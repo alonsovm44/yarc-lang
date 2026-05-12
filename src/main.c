@@ -61,6 +61,9 @@ static const char* tokenTypeToString(TokenType type) {
         case TOKEN_BANG: return "BANG"; case TOKEN_LESS: return "LESS";
         case TOKEN_GREATER: return "GREATER"; case TOKEN_AMPERSAND: return "AMPERSAND";
         case TOKEN_DOLLAR: return "DOLLAR"; case TOKEN_AT: return "AT";
+        case TOKEN_EQUAL_EQUAL: return "EQUAL_EQUAL";
+        case TOKEN_GREATER_EQUAL: return "GREATER_EQUAL";
+        case TOKEN_LESS_EQUAL: return "LESS_EQUAL";
         case TOKEN_DOT: return "DOT"; case TOKEN_DOT_DOT: return "DOT_DOT";
         case TOKEN_LPAREN: return "LPAREN"; case TOKEN_RPAREN: return "RPAREN";
         case TOKEN_LBRACE: return "LBRACE"; case TOKEN_RBRACE: return "RBRACE";

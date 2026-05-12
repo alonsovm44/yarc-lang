@@ -22,7 +22,7 @@
 - [x] **Reference Lowering**: Automatic addressing (`&x`) at call sites and dereferencing (`*x`) in routine bodies.
 - [x] **Async Infrastructure**: Generation of argument packages and pthread wrappers for `@rut`.
 - [ ] **Ownership Tracking**: Enforce affinity (only one thread owns data).
-- [ ] **Move Semantics**: Prevent variable reuse after ownership is transferred via `@`.
+- [x] **Move Semantics**: Prevent variable reuse after ownership is transferred via `@`.
 - [ ] **Shadowing Prevention**: Enforce "No shadowing" rule at the semantic level.
 - [ ] **Type Validation**: Verify that async functions do not return values or have return types.
 
