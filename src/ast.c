@@ -18,8 +18,9 @@ void printAst(AstNode* node, int indent) {
                 printf("[VAR_DECL] %.*s (%.*s)", 
                     node->data.varDecl.modifier.length, node->data.varDecl.modifier.start,
                     node->data.varDecl.name.length, node->data.varDecl.name.start);
-                if (node->data.varDecl.typeAnnotation.length > 0) {
-                    printf(" Type: %.*s", node->data.varDecl.typeAnnotation.length, node->data.varDecl.typeAnnotation.start);
+                if (node->data.varDecl.typeAnnotation) {
+                    printf(" Type: ");
+                    printAst(node->data.varDecl.typeAnnotation, 0);
                 }
                 if (node->data.varDecl.value) {
                     printf(" = ");
@@ -51,13 +52,18 @@ void printAst(AstNode* node, int indent) {
                 printf("[GROUPING_EXPR]\n");
                 printAst(node->data.groupingExpr.expression, indent + 1);
                 break;
-            case AST_RUT_DECL:
-                printf("[RUT_DECL] %s%s%.*s (Return: %.*s)\n",
+            case AST_RUT_DECL: {
+                printf("[RUT_DECL] %s%s%.*s (Return: ",
                     node->data.rutDecl.isPublic ? "pub " : "",
                     node->data.rutDecl.isAsync ? "@" : "",
-                    node->data.rutDecl.name.length, node->data.rutDecl.name.start,
-                    node->data.rutDecl.returnType.length > 0 ? node->data.rutDecl.returnType.length : 4,
-                    node->data.rutDecl.returnType.length > 0 ? node->data.rutDecl.returnType.start : "void");
+                    node->data.rutDecl.name.length, node->data.rutDecl.name.start);
+                if (node->data.rutDecl.returnType) {
+                    printAst(node->data.rutDecl.returnType, 0);
+                } else {
+                    printf("void");
+                }
+                printf(")\n");
+
                 if (node->data.rutDecl.params) {
                     printIndent(indent + 1); printf("Params:\n");
                     printAst(node->data.rutDecl.params, indent + 2);
@@ -65,10 +71,13 @@ void printAst(AstNode* node, int indent) {
                 printIndent(indent + 1); printf("Body:\n");
                 printAst(node->data.rutDecl.body, indent + 2);
                 break;
+            }
             case AST_PARAM:
-                printf("[PARAM] %.*s : %.*s\n",
+                printf("[PARAM] %.*s%s : ",
                     node->data.param.name.length, node->data.param.name.start,
-                    node->data.param.type.length, node->data.param.type.start);
+                    node->data.param.isReference ? "&" : "");
+                printAst(node->data.param.type, 0);
+                printf("\n");
                 break;
             case AST_BLOCK:
                 printf("[BLOCK]\n");
@@ -133,9 +142,10 @@ void printAst(AstNode* node, int indent) {
                 }
                 break;
             case AST_MEMBER:
-                printf("[MEMBER] %.*s : %.*s\n",
-                    node->data.member.name.length, node->data.member.name.start,
-                    node->data.member.type.length, node->data.member.type.start);
+                printf("[MEMBER] %.*s : ",
+                    node->data.member.name.length, node->data.member.name.start);
+                printAst(node->data.member.type, 0);
+                printf("\n");
                 break;
             case AST_MATCH_STMT:
                 printf("[MATCH_STMT] Expression:\n");
@@ -153,6 +163,18 @@ void printAst(AstNode* node, int indent) {
                 printIndent(indent); printf("Body:\n");
                 printAst(node->data.matchCase.body, indent + 1);
                 break;
+            case AST_TYPE:
+                printf("%.*s", node->data.type.base.length, node->data.type.base.start);
+                if (node->data.type.dimensions) {
+                    AstNode* dim = node->data.type.dimensions;
+                    while (dim) {
+                        printf("[");
+                        printAst(dim, 0);
+                        printf("]");
+                        dim = dim->next;
+                    }
+                }
+                break;
         }
         node = node->next;
     }
@@ -165,6 +187,7 @@ void freeAst(AstNode* node) {
             freeAst(node->data.program.declarations);
             break;
         case AST_VAR_DECL:
+            if (node->data.varDecl.typeAnnotation) freeAst(node->data.varDecl.typeAnnotation);
             if (node->data.varDecl.value) freeAst(node->data.varDecl.value);
             break;
         case AST_UNARY_EXPR:
@@ -178,10 +201,12 @@ void freeAst(AstNode* node) {
             freeAst(node->data.groupingExpr.expression);
             break;
         case AST_RUT_DECL:
+            if (node->data.rutDecl.returnType) freeAst(node->data.rutDecl.returnType);
             freeAst(node->data.rutDecl.params);
             freeAst(node->data.rutDecl.body);
             break;
         case AST_PARAM:
+            if (node->data.param.type) freeAst(node->data.param.type);
             break;
         case AST_BLOCK:
             freeAst(node->data.block.statements);
@@ -215,6 +240,7 @@ void freeAst(AstNode* node) {
             freeAst(node->data.structUnionDecl.members);
             break;
         case AST_MEMBER:
+            if (node->data.member.type) freeAst(node->data.member.type);
             break;
         case AST_MATCH_STMT:
             freeAst(node->data.matchStmt.expression);
@@ -223,6 +249,9 @@ void freeAst(AstNode* node) {
         case AST_MATCH_CASE:
             if (node->data.matchCase.pattern) freeAst(node->data.matchCase.pattern);
             freeAst(node->data.matchCase.body);
+            break;
+        case AST_TYPE:
+            if (node->data.type.dimensions) freeAst(node->data.type.dimensions);
             break;
         case AST_TYPE_ALIAS:
             break;

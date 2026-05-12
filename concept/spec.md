@@ -316,6 +316,8 @@ use "math.yr"
 use "io.yr"
 use "path/to/lib.yr"
 
+use math as m
+
 ### Public
 By default all objects are private unless specified with `pub`
 

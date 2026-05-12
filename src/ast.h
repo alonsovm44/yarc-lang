@@ -25,7 +25,8 @@ typedef enum {
     AST_UNION_DECL,
     AST_MEMBER,
     AST_MATCH_STMT,
-    AST_MATCH_CASE
+    AST_MATCH_CASE,
+    AST_TYPE
 } AstKind;
 
 typedef struct AstNode {
@@ -35,7 +36,7 @@ typedef struct AstNode {
         struct {
             Token modifier;
             Token name;
-            Token typeAnnotation;
+            struct AstNode* typeAnnotation;
             struct AstNode* value;
         } varDecl;
         struct { Token target; Token alias; } typeAlias;
@@ -54,7 +55,7 @@ typedef struct AstNode {
         } groupingExpr;
         struct {
             Token name;
-            Token returnType;
+            struct AstNode* returnType;
             struct AstNode* params;
             struct AstNode* body;
             bool isPublic;
@@ -62,7 +63,8 @@ typedef struct AstNode {
         } rutDecl;
         struct {
             Token name;
-            Token type;
+            struct AstNode* type;
+            bool isReference;
         } param;
         struct {
             struct AstNode* statements;
@@ -96,7 +98,7 @@ typedef struct AstNode {
         } structUnionDecl;
         struct {
             Token name;
-            Token type;
+            struct AstNode* type;
         } member;
         struct {
             struct AstNode* expression;
@@ -106,6 +108,10 @@ typedef struct AstNode {
             struct AstNode* pattern;
             struct AstNode* body;
         } matchCase;
+        struct {
+            Token base;
+            struct AstNode* dimensions;
+        } type;
     } data;
     struct AstNode* next;
 } AstNode;

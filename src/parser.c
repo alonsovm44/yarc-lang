@@ -160,18 +160,42 @@ static AstNode* asyncPrefix(Parser* p) {
     return node;
 }
 
+static AstNode* parseType(Parser* p) {
+    if (!((p->current.type >= TOKEN_VOID && p->current.type <= TOKEN_STR) || p->current.type == TOKEN_IDENTIFIER)) {
+        return NULL;
+    }
+    advance(p);
+    Token baseType = p->previous;
+    
+    AstNode* typeNode = newNode(AST_TYPE);
+    typeNode->data.type.base = baseType;
+    typeNode->data.type.dimensions = NULL;
+    
+    AstNode* head = NULL;
+    AstNode* current = NULL;
+    
+    while (match(p, TOKEN_LBRACKET)) {
+        AstNode* dim = expression(p);
+        consume(p, TOKEN_RBRACKET, "Expect ']' after array dimension.");
+        
+        if (head == NULL) {
+            head = dim;
+            current = dim;
+        } else {
+            current->next = dim;
+            current = dim;
+        }
+    }
+    typeNode->data.type.dimensions = head;
+    return typeNode;
+}
+
 static AstNode* varDeclaration(Parser* p) {
     AstNode* node = newNode(AST_VAR_DECL);
     node->data.varDecl.modifier = p->previous;
     node->data.varDecl.name = consume(p, TOKEN_IDENTIFIER, "Expect variable name.");
-    node->data.varDecl.typeAnnotation.length = 0;
+    node->data.varDecl.typeAnnotation = parseType(p);
     node->data.varDecl.value = NULL;
-
-    // Optional type annotation
-    if ((p->current.type >= TOKEN_VOID && p->current.type <= TOKEN_STR) || p->current.type == TOKEN_IDENTIFIER) {
-        advance(p);
-        node->data.varDecl.typeAnnotation = p->previous;
-    }
 
     // Optional initializer
     if (match(p, TOKEN_EQUAL)) {
@@ -199,10 +223,11 @@ static AstNode* rutDeclaration(Parser* p, bool isPublic, bool isAsync) {
         do {
             AstNode* param = newNode(AST_PARAM);
             param->data.param.name = consume(p, TOKEN_IDENTIFIER, "Expect parameter name.");
-            if ((p->current.type >= TOKEN_VOID && p->current.type <= TOKEN_STR) || p->current.type == TOKEN_IDENTIFIER) {
-                advance(p);
-                param->data.param.type = p->previous;
-            } else {
+            
+            // Handle reference indicator: x& i32
+            param->data.param.isReference = match(p, TOKEN_AMPERSAND);
+            param->data.param.type = parseType(p);
+            if (param->data.param.type == NULL) {
                 fprintf(stderr, "Error at line %d: Expect parameter type.\n", p->current.line);
                 p->hadError = true;
             }
@@ -213,10 +238,9 @@ static AstNode* rutDeclaration(Parser* p, bool isPublic, bool isAsync) {
     }
     consume(p, TOKEN_RPAREN, "Expect ')' after parameters.");
 
-    Token returnType = {0};
-    if (!isAsync && ((p->current.type >= TOKEN_VOID && p->current.type <= TOKEN_STR) || p->current.type == TOKEN_IDENTIFIER)) {
-        advance(p);
-        returnType = p->previous;
+    AstNode* returnType = NULL;
+    if (!isAsync) {
+        returnType = parseType(p);
     }
 
     consume(p, TOKEN_LBRACE, "Expect '{' before routine body.");
@@ -244,10 +268,8 @@ static AstNode* structUnionDeclaration(Parser* p, bool isPublic, AstKind kind) {
         member->data.member.name = consume(p, TOKEN_IDENTIFIER, "Expect member name.");
         
         // In Yarc, members are 'name type'
-        if ((p->current.type >= TOKEN_VOID && p->current.type <= TOKEN_STR) || p->current.type == TOKEN_IDENTIFIER) {
-            advance(p);
-            member->data.member.type = p->previous;
-        } else {
+        member->data.member.type = parseType(p);
+        if (member->data.member.type == NULL) {
             fprintf(stderr, "Error at line %d: Expect member type.\n", p->current.line);
             p->hadError = true;
         }
@@ -456,7 +478,7 @@ static ParseRule rules[] = {
     [TOKEN_LBRACKET]  = {NULL, NULL, PREC_NONE},
     [TOKEN_RBRACKET]  = {NULL, NULL, PREC_NONE},
     [TOKEN_COMMA]     = {NULL, NULL, PREC_NONE},
-    [TOKEN_AMPERSAND] = {NULL, NULL, PREC_NONE},
+    [TOKEN_AMPERSAND] = {unary, NULL, PREC_UNARY},
     [TOKEN_DOLLAR]    = {NULL, NULL, PREC_NONE},
     [TOKEN_AT]        = {asyncPrefix, NULL, PREC_UNARY},
     [TOKEN_DOT]       = {NULL, NULL, PREC_NONE},

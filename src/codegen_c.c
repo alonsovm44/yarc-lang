@@ -12,14 +12,58 @@ static void emitRuntime(FILE* out) {
     fprintf(out, "typedef struct { void* ptr; size_t len; } y_ptr_t;\n\n");
 }
 
-static const char* mapType(Token type) {
-    if (type.length == 0) return "int32_t"; // Default
+typedef struct Symbol {
+    const char* name;
+    int length;
+    bool isReference;
+    struct Symbol* next;
+} Symbol;
+
+static Symbol* symbolTable = NULL;
+
+static void addSymbol(Token name, bool isReference) {
+    Symbol* s = (Symbol*)malloc(sizeof(Symbol));
+    s->name = name.start;
+    s->length = name.length;
+    s->isReference = isReference;
+    s->next = symbolTable;
+    symbolTable = s;
+}
+
+static void clearSymbols() {
+    while (symbolTable) {
+        Symbol* tmp = symbolTable;
+        symbolTable = symbolTable->next;
+        free(tmp);
+    }
+}
+
+static bool isReferenceSymbol(Token name) {
+    Symbol* s = symbolTable;
+    while (s) {
+        if (s->length == name.length && memcmp(s->name, name.start, name.length) == 0) {
+            return s->isReference;
+        }
+        s = s->next;
+    }
+    return false;
+}
+
+static const char* mapType(AstNode* typeNode) {
+    if (typeNode == NULL) return "int32_t"; // Default
+    
+    // If it's an array, it's a fat pointer in C backend
+    if (typeNode->data.type.dimensions != NULL) {
+        return "y_ptr_t";
+    }
+
+    Token type = typeNode->data.type.base;
     if (memcmp(type.start, "i32", 3) == 0) return "int32_t";
     if (memcmp(type.start, "i64", 3) == 0) return "int64_t";
     if (memcmp(type.start, "u32", 3) == 0) return "uint32_t";
     if (memcmp(type.start, "f32", 3) == 0) return "float";
     if (memcmp(type.start, "f64", 3) == 0) return "double";
-    if (memcmp(type.start, "str", 3) == 0) return "y_ptr_t"; // str is a fat pointer
+    if (memcmp(type.start, "str", 3) == 0) return "y_ptr_t";
     if (memcmp(type.start, "void", 4) == 0) return "void";
     return "int32_t";
 }
@@ -28,7 +72,11 @@ static void generateExpression(AstNode* node, FILE* out) {
     if (!node) return;
     switch (node->kind) {
         case AST_LITERAL:
-            fprintf(out, "%.*s", node->data.literal.token.length, node->data.literal.token.start);
+            if (node->data.literal.token.type == TOKEN_IDENTIFIER && isReferenceSymbol(node->data.literal.token)) {
+                fprintf(out, "(*%.*s)", node->data.literal.token.length, node->data.literal.token.start);
+            } else {
+                fprintf(out, "%.*s", node->data.literal.token.length, node->data.literal.token.start);
+            }
             break;
         case AST_BINARY_EXPR:
             generateExpression(node->data.binaryExpr.left, out);
@@ -64,6 +112,7 @@ static void generateNode(AstNode* node, FILE* out, int indent) {
 
     switch (node->kind) {
         case AST_VAR_DECL: {
+            addSymbol(node->data.varDecl.name, false);
             const char* type = mapType(node->data.varDecl.typeAnnotation);
             fprintf(out, "%s %.*s", type, node->data.varDecl.name.length, node->data.varDecl.name.start);
             if (node->data.varDecl.value) {
@@ -84,6 +133,7 @@ static void generateNode(AstNode* node, FILE* out, int indent) {
             break;
         case AST_RUT_DECL: {
             const char* retType = mapType(node->data.rutDecl.returnType);
+            clearSymbols();
             Token name = node->data.rutDecl.name;
 
             // Async Infrastructure: Argument structure and wrapper for pthreads
@@ -111,12 +161,16 @@ static void generateNode(AstNode* node, FILE* out, int indent) {
             
             AstNode* param = node->data.rutDecl.params;
             while (param) {
-                fprintf(out, "%s %.*s", mapType(param->data.param.type), param->data.param.name.length, param->data.param.name.start);
+                addSymbol(param->data.param.name, param->data.param.isReference);
+                fprintf(out, "%s%s %.*s", mapType(param->data.param.type), 
+                        param->data.param.isReference ? "*" : "",
+                        param->data.param.name.length, param->data.param.name.start);
                 param = param->next;
                 if (param) fprintf(out, ", ");
             }
             fprintf(out, ") {\n");
             generateNode(node->data.rutDecl.body, out, indent + 1);
+            clearSymbols();
             fprintf(out, "}\n\n");
             break;
         }
