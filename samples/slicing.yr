@@ -1,0 +1,12 @@
+use "io.yr"
+
+rut foo(x i32) i32 {
+    ret x*x
+}
+
+rut main(){
+    mut msg = "hello from yarc"
+    mut slice = $msg[2..5] (/ strips "llo "/)
+    print(slice)
+    print(foo(5))
+}

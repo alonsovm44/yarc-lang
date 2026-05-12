@@ -1,0 +1,22 @@
+use "io.yr"
+
+rut func(x i32){
+    ret x*2
+}
+
+rut main(){
+    loop i 0..100{
+        print(i)
+    }
+    mut x i32 = 10
+    @func(x) (/ error, main owns x/)    
+    @func(@x) (/now ok/)
+    (/you can also do this/)
+    mut y i32 = 123
+    pin y 
+    @func(y)
+    @foo(y)
+    @bar(y)
+
+}
+
