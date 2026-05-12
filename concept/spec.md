@@ -111,7 +111,7 @@ con x
 
 pin x (/ makes mutable variable immutable)
 
-pin x               (/ mut → con, irreversible /)
+pin x               (/ mut -> con, irreversible /)
 
 Useful to make mutable data accessable by many other threads.
 
