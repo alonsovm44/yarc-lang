@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "lexer.h"
+#include "parser.h"
+#include "ast.h"
 
 static char* readFile(const char* path) {
     FILE* file = fopen(path, "rb");
@@ -88,10 +90,22 @@ static void runLexer(const char* source) {
     }
 }
 
+static void runParser(const char* source) {
+    Lexer lexer;
+    initLexer(&lexer, source);
+    AstNode* ast = parse(&lexer);
+    if (ast) {
+        printAst(ast, 0);
+        freeAst(ast);
+    }
+}
+
 int main(int argc, const char* argv[]) {
     if (argc == 1) {
         printf("Yarc Compiler v1.0.0\n");
-        printf("Usage: yarc --lex <file>\n");
+        printf("Usage:\n");
+        printf("  yarc --lex <file>  Display tokens\n");
+        printf("  yarc --ast <file>  Display AST\n");
         return 0;
     }
 
@@ -99,8 +113,11 @@ int main(int argc, const char* argv[]) {
         char* source = readFile(argv[2]);
         runLexer(source);
         free(source);
+    } else if (argc == 3 && strcmp(argv[1], "--ast") == 0) {
+        char* source = readFile(argv[2]);
+        runParser(source);
+        free(source);
     } else {
-        fprintf(stderr, "Usage: yarc --lex <file>\n");
         return 64;
     }
 
