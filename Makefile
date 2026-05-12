@@ -1,7 +1,7 @@
 CC = gcc
 CFLAGS = -Wall -Wextra -std=c11 -Isrc
 
-SRC = src/main.c src/lexer.c src/parser.c src/ast.c
+SRC = src/main.c src/lexer.c src/parser.c src/ast.c src/codegen_c.c
 OBJ = $(SRC:.c=.o)
 TARGET = yarc
 
@@ -10,7 +10,7 @@ all: $(TARGET)
 $(TARGET): $(OBJ)
 	$(CC) $(CFLAGS) -o $(TARGET) $(OBJ)
 
-src/%.o: src/%.c src/lexer.h src/token.h src/parser.h src/ast.h
+src/%.o: src/%.c src/lexer.h src/token.h src/parser.h src/ast.h src/codegen_c.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

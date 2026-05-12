@@ -4,6 +4,7 @@
 #include "lexer.h"
 #include "parser.h"
 #include "ast.h"
+#include "codegen_c.h"
 
 static char* readFile(const char* path) {
     FILE* file = fopen(path, "rb");
@@ -100,12 +101,23 @@ static void runParser(const char* source) {
     }
 }
 
+static void runCodegenC(const char* source) {
+    Lexer lexer;
+    initLexer(&lexer, source);
+    AstNode* ast = parse(&lexer);
+    if (ast) {
+        generateC(ast, stdout);
+        freeAst(ast);
+    }
+}
+
 int main(int argc, const char* argv[]) {
     if (argc == 1) {
         printf("Yarc Compiler v1.0.0\n");
         printf("Usage:\n");
         printf("  yarc --lex <file>  Display tokens\n");
         printf("  yarc --ast <file>  Display AST\n");
+        printf("  yarc --c   <file>  Generate C code\n");
         return 0;
     }
 
@@ -116,6 +128,10 @@ int main(int argc, const char* argv[]) {
     } else if (argc == 3 && strcmp(argv[1], "--ast") == 0) {
         char* source = readFile(argv[2]);
         runParser(source);
+        free(source);
+    } else if (argc == 3 && strcmp(argv[1], "--c") == 0) {
+        char* source = readFile(argv[2]);
+        runCodegenC(source);
         free(source);
     } else {
         return 64;

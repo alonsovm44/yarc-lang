@@ -115,10 +115,6 @@ pin x               (/ mut -> con, irreversible /)
 
 Useful to make mutable data accessable by many other threads.
 
-### Moving
-
-mov x (/makes immutable constants mutable/)
-
 ## Fat pointers everywhere
 
 Every pointer in safe Yarc is a fat pointer – 16 bytes consisting of (ptr, len).

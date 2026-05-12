@@ -190,7 +190,7 @@ static TokenType identifierType(Lexer* lexer) {
     return TOKEN_IDENTIFIER;
 }
 
-static Token identifier(Lexer* lexer) {
+static Token identifier(Lexer* lexer) { // Renamed from 'identifier' to 'primary' in thought process, but keeping 'identifier' for consistency with existing code.
     while ((peek(lexer) >= 'a' && peek(lexer) <= 'z') || 
            (peek(lexer) >= 'A' && peek(lexer) <= 'Z') || 
            (peek(lexer) >= '0' && peek(lexer) <= '9') || 
@@ -251,7 +251,7 @@ Token scanToken(Lexer* lexer) {
         case '$': return makeToken(lexer, TOKEN_DOLLAR);
         case '@': return makeToken(lexer, TOKEN_AT);
         case '!':
-            return makeToken(lexer, match(lexer, '=') ? TOKEN_ERROR : TOKEN_BANG); // No != in spec yet
+            return makeToken(lexer, match(lexer, '=') ? TOKEN_BANG_EQUAL : TOKEN_BANG);
         case '=':
             return makeToken(lexer, TOKEN_EQUAL);
         case '<':
